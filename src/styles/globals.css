@@ -1,0 +1,141 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+:root {
+  --bg: #141615;
+  --surface: #1b1f1c;
+  --surface-secondary: #222723;
+  --accent: #b7f34a;
+  --accent-hover: #a4dc39;
+  --accent-on-fill: #141615;
+  --accent-soft: rgba(183, 243, 74, 0.12);
+  --accent-border: rgba(183, 243, 74, 0.35);
+  --text-primary: #e8ede8;
+  --text-secondary: #a5ada5;
+  --text-muted: #747d75;
+  --border: #303831;
+  --border-strong: #3f4a40;
+  --success: #8edb70;
+  --warning: #e6b85c;
+  --error: #e47777;
+  --grid-line: rgba(232, 237, 232, 0.03);
+  --code-bg: #111312;
+  --theorem-bg: rgba(183, 243, 74, 0.045);
+  --proof-border: #3f4a40;
+  color-scheme: dark;
+}
+
+html.light {
+  --bg: #f5f6f0;
+  --surface: #ffffff;
+  --surface-secondary: #ecefe7;
+  --accent: #8bbe29;
+  --accent-hover: #78a91e;
+  --accent-on-fill: #14180f;
+  --accent-soft: rgba(139, 190, 41, 0.14);
+  --accent-border: rgba(120, 169, 30, 0.42);
+  --text-primary: #20251e;
+  --text-secondary: #626b60;
+  --text-muted: #858d82;
+  --border: #dde2d7;
+  --border-strong: #c8cfc0;
+  --success: #438a4a;
+  --warning: #a97822;
+  --error: #c34d4d;
+  --grid-line: rgba(32, 37, 30, 0.035);
+  --code-bg: #eff1ea;
+  --theorem-bg: rgba(139, 190, 41, 0.065);
+  --proof-border: #b8c2af;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-on-fill: var(--accent-on-fill);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+
+  --font-sans: var(--font-inter), var(--font-noto-sans-bengali), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-noto-serif-bengali), system-ui, sans-serif;
+  --font-bengali: var(--font-noto-sans-bengali), var(--font-inter), sans-serif;
+  --font-bengali-heading: var(--font-noto-serif-bengali), var(--font-space-grotesk), serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html { scroll-behavior: smooth; background-color: var(--bg); color: var(--text-primary); }
+body { background-color: var(--bg); color: var(--text-primary); font-family: var(--font-sans); overflow-x: hidden; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+::selection { background-color: var(--accent); color: var(--accent-on-fill); }
+
+.editorial-grid-bg {
+  background-image: linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.article-prose { font-family: var(--font-bengali); font-size: clamp(1.03125rem, 0.98rem + 0.25vw, 1.1875rem); line-height: 1.9; color: var(--text-primary); word-wrap: break-word; overflow-wrap: break-word; }
+.article-prose > * + * { margin-top: 1.35em; }
+.article-prose h2 { font-family: var(--font-bengali-heading); font-size: clamp(1.45rem, 1.25rem + 0.8vw, 1.85rem); font-weight: 700; line-height: 1.35; letter-spacing: -0.015em; color: var(--text-primary); margin-top: 2.5rem; margin-bottom: 0.9rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--border); scroll-margin-top: 5.5rem; }
+.article-prose h3 { font-family: var(--font-bengali-heading); font-size: clamp(1.2rem, 1.1rem + 0.4vw, 1.4rem); font-weight: 600; line-height: 1.4; color: var(--text-primary); margin-top: 1.9rem; margin-bottom: 0.65rem; scroll-margin-top: 5.5rem; }
+.article-prose h4 { font-family: var(--font-bengali-heading); font-size: 1.08rem; font-weight: 600; color: var(--text-primary); margin-top: 1.5rem; margin-bottom: 0.45rem; scroll-margin-top: 5.5rem; }
+.article-prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accent-border); }
+html.light .article-prose a { color: #557b0e; }
+.article-prose ul, .article-prose ol { padding-left: 1.6rem; margin-top: 1rem; margin-bottom: 1rem; }
+.article-prose ul { list-style-type: disc; }
+.article-prose ol { list-style-type: decimal; }
+.article-prose li { margin-top: 0.45rem; padding-left: 0.2rem; }
+.article-prose li::marker { color: var(--accent); }
+html.light .article-prose li::marker { color: #6b9619; }
+.article-prose blockquote { border-left: 3px solid var(--accent); background: var(--surface); padding: 0.9rem 1.25rem; border-radius: 0 0.75rem 0.75rem 0; color: var(--text-secondary); }
+.article-prose code:not(pre code) { font-family: var(--font-mono); font-size: 0.86em; background: var(--surface-secondary); border: 1px solid var(--border); padding: 0.12em 0.38em; border-radius: 0.375rem; color: var(--text-primary); }
+.article-prose pre { font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.65; background: var(--code-bg); border: 1px solid var(--border); border-radius: 0.875rem; padding: 1.1rem 1.25rem; overflow-x: auto; margin: 1.5rem 0; }
+.article-prose .table-scroll { overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--border); border-radius: 0.875rem; background: var(--surface); }
+.article-prose table { width: 100%; border-collapse: collapse; font-size: 0.95rem; min-width: 420px; }
+.article-prose th, .article-prose td { padding: 0.7rem 0.95rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.article-prose thead th, .article-prose tr:first-child th { font-family: var(--font-sans); font-weight: 600; background: var(--surface-secondary); color: var(--text-primary); }
+.article-prose tr:last-child td { border-bottom: none; }
+.article-prose figure.latex-figure { margin: 1.9rem 0; padding: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; text-align: center; }
+.article-prose figure.latex-figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 0.5rem; }
+.article-prose figure.latex-figure figcaption { margin-top: 0.8rem; font-size: 0.9rem; line-height: 1.6; color: var(--text-secondary); }
+.article-prose .katex { font-size: 1.06em; color: var(--text-primary); }
+.article-prose .math-display { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.5rem 0; padding: 0.85rem 1rem; border-radius: 0.75rem; background: var(--surface); border: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+.article-prose .math-display .math-body { flex: 1 1 auto; min-width: 0; text-align: center; overflow-x: auto; padding: 0.25rem 0; }
+.article-prose .math-display .katex-display { margin: 0; overflow-x: auto; overflow-y: hidden; }
+.article-prose .math-display .eq-number { flex: 0 0 auto; font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-muted); user-select: none; padding-left: 0.5rem; }
+.article-prose .math-inline { padding: 0 0.08em; }
+.article-prose .math-env { margin: 1.75rem 0; padding: 1.15rem 1.35rem; border-radius: 0.875rem; border: 1px solid var(--border); border-left: 3px solid var(--accent); background: var(--theorem-bg); }
+.article-prose .math-env-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; color: var(--text-primary); }
+.article-prose .math-env-label { color: var(--accent); font-family: var(--font-mono); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+html.light .article-prose .math-env-label { color: #557b0e; }
+.article-prose .math-env-body > * + * { margin-top: 0.85em; }
+.article-prose .math-env.env-definition { border-left-color: var(--text-secondary); background: var(--surface); }
+.article-prose .math-env.env-remark, .article-prose .math-env.env-example { border-left-color: var(--border-strong); background: var(--surface); }
+.article-prose .math-proof { margin: 1.6rem 0; padding: 0.9rem 1.25rem; border-left: 2px solid var(--proof-border); background: transparent; }
+.article-prose .math-proof-title { font-family: var(--font-bengali-heading); font-style: italic; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.45rem; }
+.article-prose .math-proof-body > * + * { margin-top: 0.85em; }
+.article-prose .math-proof-qed { display: block; text-align: right; font-size: 1.1rem; line-height: 1; color: var(--accent); margin-top: 0.5rem; }
+html.light .article-prose .math-proof-qed { color: #6b9619; }
+.article-prose a.latex-ref { font-family: var(--font-mono); font-size: 0.88em; text-decoration: none; background: var(--accent-soft); padding: 0.08em 0.35em; border-radius: 0.35rem; border: 1px solid var(--accent-border); }
+.article-prose a.latex-cite { font-family: var(--font-mono); font-size: 0.82em; text-decoration: none; }
+.article-prose .latex-bibliography { margin-top: 2.75rem; padding-top: 1.25rem; border-top: 1px solid var(--border); font-size: 0.94rem; color: var(--text-secondary); }
+.article-prose .latex-bibliography ol { list-style: none; padding-left: 0; }
+.article-prose .math-error-badge { display: inline-block; font-family: var(--font-mono); font-size: 0.82rem; padding: 0.25rem 0.5rem; border-radius: 0.375rem; background: rgba(228, 119, 119, 0.14); border: 1px solid var(--error); color: var(--error); }
+
+.section-eyebrow { display: flex; align-items: center; gap: 0.85rem; font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+html.light .section-eyebrow { color: #557b0e; }
+.section-eyebrow::after { content: ""; height: 1px; flex: 1 1 auto; background: var(--border); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

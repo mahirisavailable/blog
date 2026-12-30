@@ -1,0 +1,98 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{fontspec}
+\usepackage{hyperref}
+
+\setmainfont{Noto Sans Bengali}[Script=Bengali]
+
+\newcommand{\ph}[2]{\left\lceil \frac{#1}{#2} \right\rceil}
+\DeclareMathOperator{\gcdop}{gcd}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+
+\title{কবুতরখোপ নীতি (Pigeonhole Principle)}
+\author{Mahir Ahmed}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+কম্বিনেটরিক্স ও ডিসক্রিট গণিতে \textbf{কবুতরখোপ নীতি} (Pigeonhole Principle) দেখতে অত্যন্ত সহজ হলেও এর প্রয়োগ গভীর ও বিস্ময়কর। এই প্রবন্ধে আমরা বাংলায় এর মূল বক্তব্য, সাধারণীকরণ, গাণিতিক প্রমাণ এবং কয়েকটি ক্লাসিক্যাল উদাহরণ আলোচনা করব।
+\end{abstract}
+
+\section{ভূমিকা}
+ধরা যাক, আমাদের কাছে $n$ টি খোপ এবং $n+1$ টি কবুতর আছে। প্রতিটি কবুতরকে যদি কোনো না কোনো খোপে রাখা হয়, তাহলে সাধারণ বুদ্ধিই বলে দেয় যে অন্তত একটি খোপে কমপক্ষে দুইটি কবুতর থাকবে। এই সহজ পর্যবেক্ষণটিই গণিতের ভাষায় \emph{কবুতরখোপ নীতি}।
+
+\begin{theorem}[মৌলিক কবুতরখোপ নীতি]
+\label{thm:basic-php}
+যদি $n+1$ বা তার বেশি বস্তুকে $n$ টি বাক্সে রাখা হয়, তবে অন্তত একটি বাক্সে কমপক্ষে $2$ টি বস্তু থাকবে।
+\end{theorem}
+
+\begin{proof}
+ধরি বিপরীতটি সত্য; অর্থাৎ প্রতিটি বাক্সে সর্বাধিক $1$ টি করে বস্তু আছে। তাহলে $n$ টি বাক্সে মোট বস্তুর সংখ্যা হবে:
+\begin{equation}
+\label{eq:contradiction}
+\sum_{i=1}^{n} a_i \le \sum_{i=1}^{n} 1 = n
+\end{equation}
+কিন্তু প্রশ্নের শর্তানুসারে মোট বস্তুর সংখ্যা অন্তত $n+1$। সমীকরণ~\eqref{eq:contradiction} থেকে আমরা পাই $n+1 \le n$, যা একটি স্ববিরোধ। সুতরাং আমাদের অনুমান ভুল এবং অন্তত একটি বাক্সে কমপক্ষে $2$ টি বস্তু থাকতেই হবে।
+\end{proof}
+
+\section{সাধারণীকৃত কবুতরখোপ নীতি}
+বাস্তব সমস্যায় প্রায়ই আমাদের $n$ এর চেয়ে অনেক বেশি বস্তু থাকে। তখন আমরা নিচের সাধারণীকৃত রূপটি ব্যবহার করি \cite{aigner2018proofs}:
+
+\begin{theorem}[সাধারণীকৃত কবুতরখোপ নীতি]
+\label{thm:gen-php}
+যদি $N$ টি বস্তুকে $k$ টি বাক্সে রাখা হয়, তবে অন্তত একটি বাক্সে কমপক্ষে $\ph{N}{k}$ টি বস্তু থাকবে।
+\end{theorem}
+
+\begin{proof}
+ধরি প্রতিটি বাক্সে সর্বাধিক $\ph{N}{k} - 1$ টি বস্তু আছে। তাহলে মোট বস্তুর সংখ্যা:
+\begin{align}
+N &\le k \left( \left\lceil \frac{N}{k} \right\rceil - 1 \right) \\
+  &< k \cdot \frac{N}{k} = N
+\end{align}
+যা অসম্ভব। তাই Theorem~\ref{thm:gen-php} প্রমাণিত হলো।
+\end{proof}
+
+\section{মৌলিক কিছু উদাহরণ}
+
+\subsection{বিভাজ্যতা ও সংখ্যার তত্ত্ব}
+দেখাও যে $\{1, 2, \dots, 2n\}$ সেট থেকে যেকোনো $n+1$ টি সংখ্যা নিলে তাদের মধ্যে এমন দুটি সংখ্যা $a, b$ পাওয়া যাবে যেখানে $a \mid b$।
+
+প্রতিটি ধনাত্মক পূর্ণসংখ্যা $x$ কে আমরা অনন্যভাবে নিচের আকারে লিখতে পারি:
+$$x = 2^{v(x)} \cdot m(x), \quad \text{যেখানে } m(x) \text{ বিজোড়।}$$
+এখানে $m(x) \in \{1, 3, 5, \dots, 2n-1\}$, ফলে সম্ভাব্য বিজোড় অংশের সংখ্যা মাত্র $n$। আমাদের কাছে $n+1$ টি সংখ্যা থাকায় Theorem~\ref{thm:basic-php} অনুসারে অন্তত দুটি সংখ্যার বিজোড় অংশ সমান হবে। তাদের ছোট সংখ্যাটি অবশ্যই বড় সংখ্যাটিকে ভাগ করবে।
+
+\subsection{ম্যাট্রিক্স ও সংক্ষিপ্ত তুলনা}
+কয়েকটি ক্লাসিক্যাল কম্বিনেটরিয়াল কাঠামোর সারসংক্ষেপ:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\hline
+সমস্যা & কবুতর ($N$) & খোপ ($k$) \\
+\hline
+সমান জন্মদিন & $366$ জন মানুষ & $365$ টি দিন \\
+সমান ভাগশেষ & $m+1$ টি পূর্ণসংখ্যা & $m$ টি ভাগশেষ শ্রেণি \\
+একই বিজোড় অংশ & $n+1$ টি সংখ্যা & $n$ টি বিজোড় সংখ্যা \\
+\hline
+\end{tabular}
+\caption{কবুতরখোপ নীতির সাধারণ প্রয়োগ}
+\end{table}
+
+একটি সাধারণ রূপান্তর ম্যাট্রিক্সের উদাহরণ:
+\[
+A = \begin{pmatrix}
+1 & 1 & \cdots & 1 \\
+x_1 & x_2 & \cdots & x_n
+\end{pmatrix}, \quad
+\lim_{n \to \infty} \int_0^1 x^n \dd x = 0
+\]
+
+\begin{thebibliography}{9}
+\bibitem{aigner2018proofs}
+M. Aigner and G. M. Ziegler, \emph{Proofs from THE BOOK}, Springer, 2018.
+\end{thebibliography}
+
+\end{document}
