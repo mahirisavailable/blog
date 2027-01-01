@@ -58,18 +58,29 @@ export default async function AboutPage() {
             </div>
             <div className="px-5 py-4">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                Institution
+                University
               </p>
               <p className="mt-1 text-sm font-medium text-[var(--text-primary)]">
-                BUET — Computer Science &amp; Engineering
+                Bangladesh University of Engineering & Technology (BUET)
               </p>
             </div>
             <div className="px-5 py-4">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                Focus
+                Department
+              </p>
+              <p className="mt-1 text-sm font-medium text-[var(--text-primary)]">
+                Computer Science & Engineering (CSE)
+              </p>
+            </div>
+            <div className="px-5 py-4">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                Expertise
               </p>
               <p className="mt-1 text-sm text-[var(--text-primary)]">
-                Mathematics, Competitive Programming &amp; Systems
+                Secreteray of Academics, Notre Dame Math Club, 2024-25
+              </p>
+              <p className="mt-1 text-sm text-[var(--text-primary)]">
+                Regional Winner, Bangladesh Mathematical Olympiad (BDMO), 2024
               </p>
             </div>
             <div className="space-y-2 px-5 py-4">
