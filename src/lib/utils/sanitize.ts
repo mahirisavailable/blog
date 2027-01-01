@@ -9,6 +9,12 @@ const KATEX_TAGS = [
 
 export function sanitizeArticleHtml(dirty: string): string {
   return sanitizeHtml(dirty, {
+    // Preserve camelCase SVG attributes such as viewBox and preserveAspectRatio
+    // required by KaTeX radicals (\sqrt), widehats, braces, and stretched arrows.
+    parser: {
+      lowerCaseAttributeNames: false,
+      lowerCaseTags: true,
+    },
     allowedTags: [
       ...sanitizeHtml.defaults.allowedTags,
       "h1", "h2", "h3", "h4", "h5", "h6", "figure", "figcaption", "img", "span", "div",
@@ -25,7 +31,10 @@ export function sanitizeArticleHtml(dirty: string): string {
       math: ["xmlns", "display"],
       annotation: ["encoding"],
       mspace: ["width", "height", "depth"],
-      svg: ["xmlns", "width", "height", "viewBox", "preserveAspectRatio", "focusable"],
+      svg: [
+        "xmlns", "width", "height", "viewBox", "viewbox",
+        "preserveAspectRatio", "preserveaspectratio", "focusable",
+      ],
       path: ["d", "fill", "stroke", "stroke-width"],
       line: ["x1", "y1", "x2", "y2", "stroke", "stroke-width"],
       rect: ["x", "y", "width", "height", "rx", "ry", "fill"],
@@ -41,6 +50,8 @@ export function sanitizeArticleHtml(dirty: string): string {
         left: [/^-?\d*\.?\d+(em|ex|px|%|rem)$/],
         right: [/^-?\d*\.?\d+(em|ex|px|%|rem)$/],
         bottom: [/^-?\d*\.?\d+(em|ex|px|%|rem)$/],
+        "margin-top": [/^-?\d*\.?\d+(em|ex|px|%|rem)$/],
+        "margin-bottom": [/^-?\d*\.?\d+(em|ex|px|%|rem)$/],
         "margin-left": [/^-?\d*\.?\d+(em|ex|px|%|rem)$/],
         "margin-right": [/^-?\d*\.?\d+(em|ex|px|%|rem)$/],
         "padding-left": [/^-?\d*\.?\d+(em|ex|px|%|rem)$/],
@@ -51,6 +62,8 @@ export function sanitizeArticleHtml(dirty: string): string {
         "border-left-width": [/^\d*\.?\d+(em|ex|px)$/],
         "font-size": [/^\d*\.?\d+(em|ex|px|%)$/],
         "font-variant": [/^(small-caps|normal)$/],
+        "font-weight": [/^(bold|normal|[1-9]00)$/],
+        "font-style": [/^(italic|normal)$/],
         "line-height": [/^\d*\.?\d+(em|ex|px|%)?$/],
         color: [/^#[0-9a-fA-F]{3,8}$/],
         "background-color": [/^#[0-9a-fA-F]{3,8}$/],

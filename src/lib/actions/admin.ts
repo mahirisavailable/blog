@@ -7,6 +7,7 @@ import { fetchGitHubCommitSha, fetchGitHubRepoInfo } from "@/lib/github/client";
 import { convertLatexToHtml } from "@/lib/latex/converter";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { cleanLatexPlainText } from "@/lib/utils/format";
 import { categorySchema, postSchema, repositorySchema, settingsSchema, tagSchema } from "@/lib/utils/validation";
 import type { CommentStatus, PostStatus } from "@/types/database";
 
@@ -42,7 +43,9 @@ export async function savePostAction(postId: string | null, payload: unknown): P
   const data = parsed.data;
   const converted = convertLatexToHtml(data.content, { strictMath: false });
   const row = {
-    title: data.title, slug: data.slug, excerpt: data.excerpt || converted.excerpt || "",
+    title: cleanLatexPlainText(data.title) || data.title,
+    slug: data.slug,
+    excerpt: cleanLatexPlainText(data.excerpt) || converted.excerpt || "",
     category_id: data.category_id || null, content: data.content, content_html: converted.html,
     toc_json: converted.toc, diagnostics_json: converted.diagnostics,
     reading_time_minutes: converted.readingTimeMinutes, cover_image_path: data.cover_image_path || null,

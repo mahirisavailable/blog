@@ -21,7 +21,7 @@ import {
   getSiteSettings,
 } from "@/lib/data/queries";
 import { convertLatexToHtml } from "@/lib/latex/converter";
-import { formatDate, shortSha, storagePublicUrl } from "@/lib/utils/format";
+import { cleanLatexPlainText, formatDate, shortSha, storagePublicUrl } from "@/lib/utils/format";
 import { sanitizeArticleHtml } from "@/lib/utils/sanitize";
 
 export const revalidate = 60;
@@ -41,12 +41,12 @@ export async function generateMetadata({
 
   return {
     title: post.title,
-    description: post.excerpt || undefined,
+    description: post.excerpt ? cleanLatexPlainText(post.excerpt) : undefined,
     alternates: { canonical: `/blogs/${post.slug}` },
     openGraph: {
       type: "article",
       title: post.title,
-      description: post.excerpt || undefined,
+      description: post.excerpt ? cleanLatexPlainText(post.excerpt) : undefined,
       publishedTime: post.published_at ?? undefined,
       modifiedTime: post.updated_at,
       images: coverUrl ? [{ url: coverUrl }] : undefined,
@@ -69,18 +69,26 @@ export default async function ArticleDetailPage({
     notFound();
   }
 
-  // Prefer pre-compiled & validated HTML from the worker; convert raw LaTeX if needed
-  const hasCompiledHtml = Boolean(post.content_html && post.content_html.trim());
-  const fallbackConverted = hasCompiledHtml
-    ? null
-    : convertLatexToHtml(post.content, { strictMath: false });
-  const articleHtml = hasCompiledHtml
-    ? sanitizeArticleHtml(post.content_html)
-    : fallbackConverted!.html;
-  const tocItems =
-    Array.isArray(post.toc_json) && post.toc_json.length > 0
+  // Re-convert directly from LaTeX source for dashboard-authored articles so
+  // converter/sanitizer improvements apply immediately without needing a re-save.
+  // Worker-published articles (source_commit_sha set) keep their immutable snapshot.
+  const useFreshConversion = Boolean(
+    post.content && post.content.trim() && !post.source_commit_sha
+  );
+  const convertedNow = useFreshConversion
+    ? convertLatexToHtml(post.content, { strictMath: false })
+    : null;
+  const articleHtml = convertedNow
+    ? convertedNow.html
+    : sanitizeArticleHtml(post.content_html);
+  const tocItems = convertedNow
+    ? convertedNow.toc
+    : Array.isArray(post.toc_json)
       ? post.toc_json
-      : fallbackConverted?.toc ?? [];
+      : [];
+  const readingTime = convertedNow
+    ? convertedNow.readingTimeMinutes
+    : post.reading_time_minutes;
 
   const [relatedPosts, adjacent, comments] = await Promise.all([
     getRelatedPosts(
@@ -160,7 +168,7 @@ export default async function ArticleDetailPage({
 
           {post.excerpt ? (
             <p className="mt-4 font-[family-name:var(--font-bengali)] text-lg leading-[1.75] text-[var(--text-secondary)]">
-              {post.excerpt}
+              {cleanLatexPlainText(post.excerpt)}
             </p>
           ) : null}
 
@@ -177,7 +185,7 @@ export default async function ArticleDetailPage({
             ) : null}
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
-              {post.reading_time_minutes} min read
+              {readingTime} min read
             </span>
           </div>
 

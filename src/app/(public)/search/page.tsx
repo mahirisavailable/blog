@@ -4,7 +4,7 @@ import { ArrowUpRight, Calendar, Clock, Search } from "lucide-react";
 import { HighlightMatch } from "@/components/blog/HighlightMatch";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { searchPublishedPosts } from "@/lib/data/queries";
-import { formatDate } from "@/lib/utils/format";
+import { cleanLatexPlainText, formatDate } from "@/lib/utils/format";
 
 export const metadata: Metadata = {
   title: "Search",
@@ -105,7 +105,7 @@ export default async function SearchPage({
 
                 {post.excerpt ? (
                   <p className="mt-2 font-[family-name:var(--font-bengali)] text-sm leading-relaxed text-[var(--text-secondary)]">
-                    <HighlightMatch text={post.excerpt} query={query} />
+                    <HighlightMatch text={cleanLatexPlainText(post.excerpt)} query={query} />
                   </p>
                 ) : null}
               </article>

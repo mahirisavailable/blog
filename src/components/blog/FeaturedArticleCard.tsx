@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Calendar, Clock, FileText } from "lucide-react";
-import { formatDate, storagePublicUrl } from "@/lib/utils/format";
+import { cleanLatexPlainText, formatDate, storagePublicUrl } from "@/lib/utils/format";
 import type { PostSummary } from "@/types/database";
 
 export function FeaturedArticleCard({ post }: { post: PostSummary }) {
@@ -35,7 +35,7 @@ export function FeaturedArticleCard({ post }: { post: PostSummary }) {
 
           {post.excerpt ? (
             <p className="mt-4 max-w-2xl font-[family-name:var(--font-bengali)] text-base leading-[1.85] text-[var(--text-secondary)]">
-              {post.excerpt}
+              {cleanLatexPlainText(post.excerpt)}
             </p>
           ) : null}
         </div>

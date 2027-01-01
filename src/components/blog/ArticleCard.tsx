@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, Calendar, Clock } from "lucide-react";
-import { formatDate, storagePublicUrl } from "@/lib/utils/format";
+import { cleanLatexPlainText, formatDate, storagePublicUrl } from "@/lib/utils/format";
 import type { PostSummary } from "@/types/database";
 
 export function ArticleCard({
@@ -58,7 +58,7 @@ export function ArticleCard({
 
         {post.excerpt ? (
           <p className="mt-2.5 line-clamp-3 font-[family-name:var(--font-bengali)] text-sm leading-relaxed text-[var(--text-secondary)]">
-            {post.excerpt}
+            {cleanLatexPlainText(post.excerpt)}
           </p>
         ) : null}
       </div>

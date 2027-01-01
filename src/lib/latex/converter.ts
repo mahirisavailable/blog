@@ -1,4 +1,4 @@
-import { headingId, estimateReadingTime } from "@/lib/utils/format";
+import { cleanLatexPlainText, estimateReadingTime, headingId } from "@/lib/utils/format";
 import { sanitizeArticleHtml } from "@/lib/utils/sanitize";
 import type { LatexDiagnostic, TocItem } from "@/types/database";
 import { escapeAttr, escapeHtml, normalizeDisplayMathForKatex, renderKatexMath } from "./katex-render";
@@ -44,6 +44,39 @@ const DISPLAY_MATH_ENVS = [
   "eqnarray", "eqnarray*", "alignat", "alignat*", "flalign", "flalign*",
 ];
 const UNSUPPORTED_ENVS = new Set(["tikzpicture", "pgfpicture", "circuitikz", "axis", "pspicture", "xy"]);
+
+const BENGALI_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+const ROMAN_LOWER = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx"];
+const BENGALI_LETTERS = ["ক", "খ", "গ", "ঘ", "ঙ", "চ", "ছ", "জ", "ঝ", "ঞ", "ট", "ঠ", "ড", "ঢ"];
+
+function toBengaliNumber(n: number): string {
+  return String(n).split("").map((ch) => BENGALI_DIGITS[Number(ch)] ?? ch).join("");
+}
+
+function formatCustomListCounter(template: string, index: number): string {
+  const clean = template.trim().replace(/^label\s*=\s*/, "");
+  if (/\\roman\*/.test(clean)) return clean.replace(/\\roman\*/g, ROMAN_LOWER[index] ?? String(index));
+  if (/\\Roman\*/.test(clean)) return clean.replace(/\\Roman\*/g, (ROMAN_LOWER[index] ?? String(index)).toUpperCase());
+  if (/\\alph\*/.test(clean)) return clean.replace(/\\alph\*/g, String.fromCharCode(96 + ((index - 1) % 26) + 1));
+  if (/\\Alph\*/.test(clean)) return clean.replace(/\\Alph\*/g, String.fromCharCode(64 + ((index - 1) % 26) + 1));
+  if (/\\arabic\*/.test(clean)) return clean.replace(/\\arabic\*/g, String(index));
+  if (/১/.test(clean)) return clean.replace(/১/g, toBengaliNumber(index));
+  if (/ক/.test(clean)) return clean.replace(/ক/g, BENGALI_LETTERS[index - 1] ?? String(index));
+  if (/\b1\b/.test(clean)) return clean.replace(/1/g, String(index));
+  if (/(^|[^a-zA-Z])i([^a-zA-Z]|$)/.test(clean)) {
+    return clean.replace(/i/, ROMAN_LOWER[index] ?? String(index));
+  }
+  if (/(^|[^a-zA-Z])I([^a-zA-Z]|$)/.test(clean)) {
+    return clean.replace(/I/, (ROMAN_LOWER[index] ?? String(index)).toUpperCase());
+  }
+  if (/(^|[^a-zA-Z])a([^a-zA-Z]|$)/.test(clean)) {
+    return clean.replace(/a/, String.fromCharCode(96 + ((index - 1) % 26) + 1));
+  }
+  if (/(^|[^a-zA-Z])A([^a-zA-Z]|$)/.test(clean)) {
+    return clean.replace(/A/, String.fromCharCode(64 + ((index - 1) % 26) + 1));
+  }
+  return clean;
+}
 
 function isEscaped(str: string, idx: number): boolean {
   let slashes = 0;
@@ -191,6 +224,8 @@ function parseBibTeX(bibContent: string): Map<string, string> {
   return map;
 }
 
+const FONT_SIZE_GROUP_START_RE = /\{\\(Huge|huge|LARGE|Large|large|normalsize|small|footnotesize|scriptsize|tiny|bfseries|itshape)\b\s*/;
+
 export function convertLatexToHtml(rawSource: string, options: LatexConversionOptions = {}): LatexConversionResult {
   const diagnostics: LatexDiagnostic[] = [];
   const strictMath = Boolean(options.strictMath);
@@ -217,11 +252,11 @@ export function convertLatexToHtml(rawSource: string, options: LatexConversionOp
 
   const macros = extractMacros(preamble);
   const rawTitle = extractCommandArg(preamble, "title") ?? extractCommandArg(body, "title");
-  const title = rawTitle ? rawTitle.replace(/\\[a-zA-Z]+\s*/g, "").replace(/[{}]/g, "").trim() : null;
+  const title = rawTitle ? cleanLatexPlainText(rawTitle) : null;
 
   let excerpt: string | null = null;
   body = body.replace(/\\begin\{abstract\}([\s\S]*?)\\end\{abstract\}/g, (_, abs: string) => {
-    const clean = abs.replace(/\s+/g, " ").trim();
+    const clean = cleanLatexPlainText(abs);
     if (!excerpt && clean) excerpt = clean.slice(0, 320);
     return "";
   });
@@ -245,7 +280,7 @@ export function convertLatexToHtml(rawSource: string, options: LatexConversionOp
   const stash = (html: string): string => `@@LATEX_TOKEN_${tokens.push(html) - 1}@@`;
   const restoreTokens = (input: string): string => {
     let out = input;
-    for (let pass = 0; pass < 6 && out.includes("@@LATEX_TOKEN_"); pass++) {
+    for (let pass = 0; pass < 8 && out.includes("@@LATEX_TOKEN_"); pass++) {
       out = out.replace(/@@LATEX_TOKEN_(\d+)@@/g, (_, idxStr: string) => tokens[Number(idxStr)] ?? "");
     }
     return out;
@@ -308,12 +343,84 @@ export function convertLatexToHtml(rawSource: string, options: LatexConversionOp
   body = body.replace(/\\\(([\s\S]*?)\\\)/g, (_, m: string) => stashInlineMath(m));
   body = extractDollarInlineMath(body, stashInlineMath);
 
+  // Convert horizontal rules (\HRule, \rule{...}{...}) before inline/paragraph parsing
+  body = body
+    .replace(/\\HRule\b/g, () => `\n\n${stash(`<hr class="latex-rule" />`)}\n\n`)
+    .replace(/\\rule(?:\[[^\]]*\])?\{[^}]*\}\{[^}]*\}/g, () => `\n\n${stash(`<hr class="latex-rule" />`)}\n\n`);
+
   function convertInlineText(raw: string): string {
-    let s = raw
-      .replace(/\\\$/g, stash("$")).replace(/\\%/g, stash("%")).replace(/\\&/g, stash("&amp;"))
-      .replace(/\\#/g, stash("#")).replace(/\\_/g, stash("_")).replace(/\\\{/g, stash("{")).replace(/\\\}/g, stash("}"))
+    let s = raw;
+
+    // Handle {\Large ...}, {\Huge \textbf{...}}, {\bfseries ...} using balanced braces
+    let fontCursor = 0;
+    while (fontCursor < s.length) {
+      const m = FONT_SIZE_GROUP_START_RE.exec(s.slice(fontCursor));
+      if (!m) break;
+      const absStart = fontCursor + m.index;
+      const grp = readBraceGroup(s, absStart);
+      if (!grp) {
+        fontCursor = absStart + m[0].length;
+        continue;
+      }
+      const cmd = m[1];
+      const innerRaw = grp.content.slice(m[0].length - 1).trim();
+      const inner = convertInlineText(innerRaw);
+      const sizeClass =
+        cmd === "Huge" || cmd === "huge"
+          ? "latex-size-huge"
+          : cmd === "LARGE" || cmd === "Large"
+            ? "latex-size-large"
+            : cmd === "large"
+              ? "latex-size-md"
+              : cmd === "small" || cmd === "footnotesize" || cmd === "scriptsize" || cmd === "tiny"
+                ? "latex-size-small"
+                : cmd === "bfseries"
+                  ? "latex-weight-bold"
+                  : cmd === "itshape"
+                    ? "latex-style-italic"
+                    : "";
+      const replacement = sizeClass ? stash(`<span class="${sizeClass}">${inner}</span>`) : inner;
+      s = s.slice(0, absStart) + replacement + s.slice(grp.endIdx);
+      fontCursor = absStart + replacement.length;
+    }
+
+    // Handle \hfill line-by-line so multi-line blocks (e.g. inside multicols or practice lists) align properly
+    if (s.includes("\\hfill")) {
+      const lines = s.split(/\\\\(?:\[[^\]]*\])?/);
+      if (lines.length > 1) {
+        return lines.map((line) => convertInlineText(line.trim())).filter(Boolean).join("<br />");
+      }
+      const trimmedLine = s.trim();
+      if (trimmedLine.startsWith("\\hfill")) {
+        const rest = convertInlineText(trimmedLine.replace(/^\\hfill\b\s*/, ""));
+        return `<span class="latex-hfill-row"><span></span><span class="latex-hfill-right">${rest}</span></span>`;
+      }
+      const parts = trimmedLine.split(/\\hfill\b/).map((p) => p.trim());
+      if (parts.length === 2 && parts[0] && parts[1]) {
+        const left = convertInlineText(parts[0]);
+        const right = convertInlineText(parts[1]);
+        return `<span class="latex-hfill-row"><span>${left}</span><span class="latex-hfill-right">${right}</span></span>`;
+      }
+      s = s.replace(/\\hfill\b/g, " ");
+    }
+
+    s = s
+      .replace(/\\\$/g, stash("$"))
+      .replace(/\\%/g, stash("%"))
+      .replace(/\\&/g, stash("&amp;"))
+      .replace(/\\#/g, stash("#"))
+      .replace(/\\_/g, stash("_"))
+      .replace(/\\\{/g, stash("{"))
+      .replace(/\\\}/g, stash("}"))
       .replace(/\\textbackslash(?:\{\})?/g, stash("\\"))
-      .replace(/~/g, "&nbsp;").replace(/---/g, "&mdash;").replace(/--/g, "&ndash;").replace(/``/g, "&ldquo;").replace(/''/g, "&rdquo;")
+      .replace(/\\qquad\b/g, stash('<span class="latex-qquad" aria-hidden="true"></span>'))
+      .replace(/\\quad\b/g, stash('<span class="latex-quad" aria-hidden="true"></span>'))
+      .replace(/\\(?:Huge|huge|LARGE|Large|large|normalsize|small|footnotesize|scriptsize|tiny)\b/g, "")
+      .replace(/~/g, "&nbsp;")
+      .replace(/---/g, "&mdash;")
+      .replace(/--/g, "&ndash;")
+      .replace(/``/g, "&ldquo;")
+      .replace(/''/g, "&rdquo;")
       .replace(/\\\\(?:\[[^\]]*\])?/g, "<br />");
 
     s = replaceCommandWithTwoArgs(s, "href", (url, label) => `<a href="${escapeAttr(sanitizeUrl(url))}">${convertInlineText(label)}</a>`);
@@ -327,7 +434,7 @@ export function convertLatexToHtml(rawSource: string, options: LatexConversionOp
     s = replaceCommandWithOneArg(s, "textrm", (c) => convertInlineText(c));
     s = replaceCommandWithOneArg(s, "textsf", (c) => convertInlineText(c));
     s = replaceCommandWithOneArg(s, "text", (c) => convertInlineText(c));
-    s = replaceCommandWithOneArg(s, "footnote", (c) => stash(`<sup class="latex-footnote" title="${escapeAttr(c.replace(/\s+/g, " "))}">[*]</sup>`));
+    s = replaceCommandWithOneArg(s, "footnote", (c) => stash(`<sup class="latex-footnote" title="${escapeAttr(cleanLatexPlainText(c))}">[*]</sup>`));
     s = s.replace(/\\label\{([^}]+)\}/g, "");
     s = s.replace(/<br \/>/g, stash("<br />"))
       .replace(/<(strong|em|code|u|a|span)\b([^>]*)>/g, (m) => stash(m))
@@ -348,7 +455,7 @@ export function convertLatexToHtml(rawSource: string, options: LatexConversionOp
     if (imgMatch) {
       const rawImgPath = imgMatch[1].trim().replace(/^\.\//, "");
       const resolvedUrl = resolveAssetUrl(rawImgPath, options.assetUrls);
-      if (resolvedUrl) imgHtml = `<img src="${escapeAttr(resolvedUrl)}" alt="${escapeAttr(captionMatch ?? `Figure ${figureCounter}`)}" loading="lazy" />`;
+      if (resolvedUrl) imgHtml = `<img src="${escapeAttr(resolvedUrl)}" alt="${escapeAttr(captionMatch ? cleanLatexPlainText(captionMatch) : `Figure ${figureCounter}`)}" loading="lazy" />`;
       else { diagnostics.push({ level: "warning", code: "MISSING_FIGURE_ASSET", message: `Figure asset could not be resolved: ${rawImgPath}` }); imgHtml = `<div class="math-error-badge">Missing figure: ${escapeHtml(rawImgPath)}</div>`; }
     }
     const captionHtml = captionMatch ? `<figcaption><strong>Figure ${figureCounter}:</strong> ${convertInlineText(captionMatch)}</figcaption>` : `<figcaption><strong>Figure ${figureCounter}</strong></figcaption>`;
@@ -370,8 +477,151 @@ export function convertLatexToHtml(rawSource: string, options: LatexConversionOp
 
   body = body.replace(/\\begin\{tabular\}(?:\{[^}]*\})?([\s\S]*?)\\end\{tabular\}/g, (_, content: string) => `\n\n${stash(`<div class="table-scroll">${renderTabular(content, convertInlineText)}</div>`)}\n\n`);
 
+  function processCustomBoxEnv(
+    input: string,
+    envName: string,
+    className: string,
+    defaultTitle?: string
+  ): string {
+    let text = input;
+    const marker = `\\begin{${envName}}`;
+    let startIdx: number;
+    while ((startIdx = text.indexOf(marker)) !== -1) {
+      let idx = startIdx + marker.length;
+      let boxTitle = "";
+      const wsIdx = skipWs(text, idx);
+      if (text[wsIdx] === "{") {
+        const grp = readBraceGroup(text, wsIdx);
+        if (grp) {
+          boxTitle = grp.content.trim();
+          idx = grp.endIdx;
+        }
+      } else if (text[wsIdx] === "[") {
+        const opt = readBracketGroup(text, wsIdx);
+        if (opt) {
+          boxTitle = opt.content.trim();
+          idx = opt.endIdx;
+        }
+      }
+      const end = findMatchingEnvEnd(text, envName, idx);
+      if (!end) {
+        diagnostics.push({
+          level: "warning",
+          code: "UNCLOSED_ENVIRONMENT",
+          message: `Unclosed \\begin{${envName}} environment.`,
+        });
+        break;
+      }
+      const inner = processBlocks(text.slice(idx, end.endStart));
+      const renderedTitle = boxTitle || defaultTitle || "";
+      const headerHtml = renderedTitle
+        ? `<div class="${className}-header">${convertInlineText(renderedTitle)}</div>`
+        : "";
+      const html = `<section class="${className}">${headerHtml}<div class="${className}-body">${renderParagraphsAndSections(inner)}</div></section>`;
+      text = text.slice(0, startIdx) + `\n\n${stash(html)}\n\n` + text.slice(end.endFinish);
+    }
+    return text;
+  }
+
+  function processMulticols(input: string): string {
+    let text = input;
+    const marker = "\\begin{multicols}";
+    let startIdx: number;
+    while ((startIdx = text.indexOf(marker)) !== -1) {
+      let idx = startIdx + marker.length;
+      let cols = 2;
+      const wsIdx = skipWs(text, idx);
+      if (text[wsIdx] === "{") {
+        const grp = readBraceGroup(text, wsIdx);
+        if (grp) {
+          cols = Math.max(1, Math.min(4, Number(grp.content.trim()) || 2));
+          idx = grp.endIdx;
+        }
+      }
+      const end = findMatchingEnvEnd(text, "multicols", idx);
+      if (!end) break;
+      const rawInner = text.slice(idx, end.endStart);
+      const colParts = rawInner.split(/\\columnbreak\b/).map((p) => p.trim()).filter(Boolean);
+      const colsHtml = colParts
+        .map((part) => `<div class="latex-multicol-col">${renderParagraphsAndSections(processBlocks(part))}</div>`)
+        .join("");
+      text =
+        text.slice(0, startIdx) +
+        `\n\n${stash(`<div class="latex-multicols" data-cols="${cols}">${colsHtml}</div>`)}\n\n` +
+        text.slice(end.endFinish);
+    }
+    return text;
+  }
+
+  function processAlignEnv(input: string, envName: "flushright" | "flushleft" | "center"): string {
+    let text = input;
+    const marker = `\\begin{${envName}}`;
+    let startIdx: number;
+    while ((startIdx = text.indexOf(marker)) !== -1) {
+      const idx = startIdx + marker.length;
+      const end = findMatchingEnvEnd(text, envName, idx);
+      if (!end) break;
+      const inner = processBlocks(text.slice(idx, end.endStart));
+      const html = `<div class="latex-${envName}">${renderParagraphsAndSections(inner)}</div>`;
+      text = text.slice(0, startIdx) + `\n\n${stash(html)}\n\n` + text.slice(end.endFinish);
+    }
+    return text;
+  }
+
+  function processLists(input: string, envName: string, tag: "ul" | "ol"): string {
+    let text = input;
+    const marker = `\\begin{${envName}}`;
+    let startIdx: number;
+    while ((startIdx = text.indexOf(marker)) !== -1) {
+      let idx = startIdx + marker.length;
+      let labelTemplate: string | null = null;
+      const wsIdx = skipWs(text, idx);
+      if (text[wsIdx] === "[") {
+        const opt = readBracketGroup(text, wsIdx);
+        if (opt) {
+          labelTemplate = opt.content.trim();
+          idx = opt.endIdx;
+        }
+      }
+      const end = findMatchingEnvEnd(text, envName, idx);
+      if (!end) break;
+      const rawList = processLists(
+        processLists(text.slice(idx, end.endStart), "itemize", "ul"),
+        "enumerate",
+        "ol"
+      );
+      // Capture optional per-item \item[label] labels cleanly
+      const parts = rawList.split(/\\item(?:\[([^\]]*)\])?\s*/);
+      const items: Array<{ customLabel: string | null; content: string }> = [];
+      for (let i = 1; i < parts.length; i += 2) {
+        const itemLabel = parts[i]?.trim() || null;
+        const itemContent = (parts[i + 1] ?? "").trim();
+        if (itemContent) items.push({ customLabel: itemLabel, content: itemContent });
+      }
+      const useCustomLabels =
+        Boolean(labelTemplate) || items.some((it) => Boolean(it.customLabel));
+      const listClass = useCustomLabels ? ' class="latex-list-custom"' : "";
+      const liHtml = items
+        .map((it, idx0) => {
+          const bodyHtml = renderParagraphsAndSections(it.content, true);
+          if (useCustomLabels) {
+            const labelText =
+              it.customLabel ??
+              (labelTemplate ? formatCustomListCounter(labelTemplate, idx0 + 1) : `${idx0 + 1}.`);
+            return `<li><span class="latex-list-label">${escapeHtml(labelText)}</span><div class="latex-list-content">${bodyHtml}</div></li>`;
+          }
+          return `<li>${bodyHtml}</li>`;
+        })
+        .join("");
+      text = text.slice(0, startIdx) + `\n\n${stash(`<${tag}${listClass}>${liHtml}</${tag}>`)}\n\n` + text.slice(end.endFinish);
+    }
+    return text;
+  }
+
   function processBlocks(input: string): string {
     let text = input;
+
+    // Proof environment
     let proofStart: number;
     while ((proofStart = text.indexOf("\\begin{proof}")) !== -1) {
       let idx = proofStart + "\\begin{proof}".length;
@@ -384,6 +634,7 @@ export function convertLatexToHtml(rawSource: string, options: LatexConversionOp
       text = text.slice(0, proofStart) + `\n\n${stash(`<div class="math-proof"><div class="math-proof-title">${convertInlineText(customTitle)}.</div><div class="math-proof-body">${renderParagraphsAndSections(inner)}</div><span class="math-proof-qed" aria-hidden="true">&#9633;</span></div>`)}\n\n` + text.slice(end.endFinish);
     }
 
+    // Theorem-like environments
     for (const [envName, meta] of Object.entries(MATH_ENV_LABELS)) {
       const marker = `\\begin{${envName}}`;
       let startIdx: number;
@@ -407,54 +658,56 @@ export function convertLatexToHtml(rawSource: string, options: LatexConversionOp
       }
     }
 
+    // Custom Overleaf boxes & layout environments
+    text = processCustomBoxEnv(text, "formulabox", "latex-formulabox");
+    text = processCustomBoxEnv(text, "examplebox", "latex-examplebox");
+    text = processMulticols(text);
+    text = processAlignEnv(text, "flushright");
+    text = processAlignEnv(text, "flushleft");
+    text = processAlignEnv(text, "center");
+
     text = text.replace(/\\begin\{(?:quote|quotation)\}([\s\S]*?)\\end\{(?:quote|quotation)\}/g, (_, qBody: string) => `\n\n${stash(`<blockquote>${renderParagraphsAndSections(processBlocks(qBody))}</blockquote>`)}\n\n`);
-    text = text.replace(/\\begin\{center\}([\s\S]*?)\\end\{center\}/g, (_, cBody: string) => `\n\n${stash(`<div style="text-align:center">${renderParagraphsAndSections(processBlocks(cBody))}</div>`)}\n\n`);
     text = processLists(text, "itemize", "ul");
     text = processLists(text, "enumerate", "ol");
     return text;
   }
 
-  function processLists(input: string, envName: string, tag: "ul" | "ol"): string {
-    let text = input;
-    const marker = `\\begin{${envName}}`;
-    let startIdx: number;
-    while ((startIdx = text.indexOf(marker)) !== -1) {
-      let idx = startIdx + marker.length;
-      const wsIdx = skipWs(text, idx);
-      if (text[wsIdx] === "[") { const opt = readBracketGroup(text, wsIdx); if (opt) idx = opt.endIdx; }
-      const end = findMatchingEnvEnd(text, envName, idx);
-      if (!end) break;
-      const rawList = processLists(processLists(text.slice(idx, end.endStart), "itemize", "ul"), "enumerate", "ol");
-      const liHtml = rawList.split(/\\item(?:\[[^\]]*\])?\s+/).map((p) => p.trim()).filter(Boolean).map((item) => `<li>${renderParagraphsAndSections(item, true)}</li>`).join("");
-      text = text.slice(0, startIdx) + `\n\n${stash(`<${tag}>${liHtml}</${tag}>`)}\n\n` + text.slice(end.endFinish);
-    }
-    return text;
-  }
-
   function renderParagraphsAndSections(chunk: string, insideList = false): string {
     let s = chunk;
-    const headingLevels: Array<{ cmd: string; tag: "h2" | "h3" | "h4"; level: 2 | 3 | 4 }> = [
-      { cmd: "section", tag: "h2", level: 2 },
-      { cmd: "subsection", tag: "h3", level: 3 },
-      { cmd: "subsubsection", tag: "h4", level: 4 },
-    ];
-    for (const { cmd, tag, level } of headingLevels) {
-      const re = new RegExp(`\\\\${cmd}(\\*?)\\s*\\{`);
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(s)) !== null) {
-        const grp = readBraceGroup(s, s.indexOf("{", m.index));
-        if (!grp) break;
-        const rawHeading = grp.content.trim();
-        const plainHeading = restoreTokens(rawHeading).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-        let afterIdx = grp.endIdx;
-        const trailingLabel = s.slice(afterIdx).match(/^\s*\\label\{([^}]+)\}/);
-        let id = headingId(plainHeading, seenHeadingIds);
-        if (trailingLabel) { id = `ref-${sanitizeId(trailingLabel[1].trim())}`; labels.set(trailingLabel[1].trim(), { id, display: plainHeading, kind: "section" }); afterIdx += trailingLabel[0].length; }
-        toc.push({ id, text: plainHeading, level });
-        s = s.slice(0, m.index) + `\n\n${stash(`<${tag} id="${escapeAttr(id)}">${convertInlineText(rawHeading)}</${tag}>`)}\n\n` + s.slice(afterIdx);
-        re.lastIndex = 0;
+    // Single-pass left-to-right scan preserves exact document order in Table of Contents!
+    const headingRe = /\\(section|subsection|subsubsection)(\*?)\s*\{/;
+    let cursor = 0;
+    while (cursor < s.length) {
+      const m = headingRe.exec(s.slice(cursor));
+      if (!m) break;
+      const absStart = cursor + m.index;
+      const cmd = m[1];
+      const tag: "h2" | "h3" | "h4" = cmd === "section" ? "h2" : cmd === "subsection" ? "h3" : "h4";
+      const level: 2 | 3 | 4 = cmd === "section" ? 2 : cmd === "subsection" ? 3 : 4;
+      const openIdx = s.indexOf("{", absStart);
+      const grp = readBraceGroup(s, openIdx);
+      if (!grp) { cursor = absStart + m[0].length; continue; }
+      const rawHeading = grp.content.trim();
+      const plainHeading = cleanLatexPlainText(
+        restoreTokens(rawHeading)
+          .replace(/<math[\s\S]*?<\/math>/gi, " ")
+          .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+          .replace(/<[^>]+>/g, "")
+      );
+      let afterIdx = grp.endIdx;
+      const trailingLabel = s.slice(afterIdx).match(/^\s*\\label\{([^}]+)\}/);
+      let id = headingId(plainHeading, seenHeadingIds);
+      if (trailingLabel) {
+        id = `ref-${sanitizeId(trailingLabel[1].trim())}`;
+        labels.set(trailingLabel[1].trim(), { id, display: plainHeading, kind: "section" });
+        afterIdx += trailingLabel[0].length;
       }
+      toc.push({ id, text: plainHeading, level });
+      const replacement = `\n\n${stash(`<${tag} id="${escapeAttr(id)}">${convertInlineText(rawHeading)}</${tag}>`)}\n\n`;
+      s = s.slice(0, absStart) + replacement + s.slice(afterIdx);
+      cursor = absStart + replacement.length;
     }
+
     return s.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean).map((block) => {
       if (/^@@LATEX_TOKEN_\d+@@$/.test(block)) return block;
       const inline = convertInlineText(block);
@@ -500,7 +753,13 @@ export function convertLatexToHtml(rawSource: string, options: LatexConversionOp
   });
 
   const safeHtml = sanitizeArticleHtml(html);
-  const plainText = safeHtml.replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const plainText = safeHtml
+    .replace(/<math[\s\S]*?<\/math>/gi, " ")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!excerpt && plainText) excerpt = plainText.slice(0, 220).trimEnd() + (plainText.length > 220 ? "…" : "");
 
   return {

@@ -104,4 +104,89 @@ describe("LaTeX -> KaTeX HTML converter", () => {
     expect(result.html).not.toContain("<script");
     expect(result.html).not.toContain("javascript:");
   });
+
+  it("preserves KaTeX SVG viewBox for \\sqrt radicals", () => {
+    const sqrtTex = `\\begin{document}$i = \\sqrt{-1}$\\end{document}`;
+    const result = convertLatexToHtml(sqrtTex, { strictMath: true });
+    expect(result.hasFatalErrors).toBe(false);
+    expect(result.html).toContain("<svg");
+    expect(result.html).toContain("viewBox=");
+    expect(result.html).toContain("preserveAspectRatio=");
+  });
+
+  it("keeps Table of Contents in exact document order and unescapes \\& in headings", () => {
+    const doc = `
+      \\begin{document}
+      \\subsection{মূল ধারণা:}
+      Text
+      \\section{Stars \\& Bars পদ্ধতির ব্যবহার:}
+      Text
+      \\subsection{প্রমাণ:}
+      Text
+      \\section{অনুশীলনের জন্য সমস্যা}
+      Text
+      \\end{document}
+    `;
+    const result = convertLatexToHtml(doc, { strictMath: true });
+    expect(result.toc.map((t) => t.text)).toEqual([
+      "মূল ধারণা:",
+      "Stars & Bars পদ্ধতির ব্যবহার:",
+      "প্রমাণ:",
+      "অনুশীলনের জন্য সমস্যা",
+    ]);
+    expect(result.html).not.toContain("\\&");
+  });
+
+  it("renders Overleaf boxes, flushright, nested font-size groups, multicols, rules, qquad, hfill, and custom Bengali list labels", () => {
+    const doc = `
+      \\begin{document}
+      \\begin{flushright}
+      {\\Large অধ্যায় ০৬}
+      {\\Huge \\textbf{তারা ও বারের সমাহার}}
+      \\HRule
+      \\end{flushright}
+      \\rule{\\linewidth}{0.1mm}
+      \\begin{formulabox}{মূল সূত্র}
+      Formula: $\\binom{n+k-1}{k-1}$
+      \\end{formulabox}
+      \\begin{multicols}{2}
+      \\hfill $\\star\\star|\\star$ \\\\
+      \\hfill $\\star|\\star\\star$
+      \\columnbreak
+      $\\star\\star\\star|$
+      \\end{multicols}
+      \\begin{examplebox}{উদাহরণ : ০১}
+      যেহেতু $i = \\sqrt{-1}$; \\qquad সুতরাং $i^2 = -1$.
+      \\begin{enumerate}[(১)]
+      \\item প্রথম শর্ত
+      \\item দ্বিতীয় শর্ত
+      \\end{enumerate}
+      \\end{examplebox}
+      \\begin{itemize}
+      \\item সমস্যা ১ \\hfill [AMC 10, 2001]
+      \\end{itemize}
+      \\end{document}
+    `;
+    const result = convertLatexToHtml(doc, { strictMath: true });
+    expect(result.hasFatalErrors).toBe(false);
+    expect(result.html).toContain("latex-flushright");
+    expect(result.html).toContain("latex-size-huge");
+    expect(result.html).toContain("<strong>তারা ও বারের সমাহার</strong>");
+    expect(result.html).toContain("latex-rule");
+    expect(result.html).toContain("latex-formulabox");
+    expect(result.html).toContain("latex-examplebox");
+    expect(result.html).toContain("latex-multicols");
+    expect(result.html).toContain("latex-qquad");
+    expect(result.html).toContain("latex-hfill-row");
+    expect(result.html).toContain("latex-list-custom");
+    expect(result.html).toContain("(১)");
+    expect(result.html).toContain("(২)");
+    expect(result.html).not.toContain("\\begin{");
+    expect(result.html).not.toContain("\\end{");
+    expect(result.html).not.toContain("\\rule");
+    expect(result.html).not.toContain("\\HRule");
+    expect(result.html).not.toContain("\\hfill");
+    expect(result.html).not.toContain("\\qquad");
+    expect(result.html).not.toContain("[(১)]");
+  });
 });
