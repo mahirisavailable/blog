@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Noto_Sans_Bengali, Noto_Serif_Bengali, Space_Grotesk } from "next/font/google";
 import "@/styles/globals.css";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/utils/env";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", weight: ["500", "600", "700"], display: "swap" });
-const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", weight: ["400", "500", "600"], display: "swap" });
-const notoSansBengali = Noto_Sans_Bengali({ subsets: ["bengali", "latin"], variable: "--font-noto-sans-bengali", weight: ["400", "500", "600", "700"], display: "swap" });
-const notoSerifBengali = Noto_Serif_Bengali({ subsets: ["bengali", "latin"], variable: "--font-noto-serif-bengali", weight: ["500", "600", "700"], display: "swap" });
+const GOOGLE_FONTS_HREF =
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap";
 
 export const metadata: Metadata = {
   metadataBase: new URL(DEFAULT_SITE_SETTINGS.siteUrl),
@@ -21,8 +17,11 @@ const themeInitScript = `(function(){try{var s=localStorage.getItem('blog-theme'
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} ${notoSansBengali.variable} ${notoSerifBengali.variable}`}>
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text-primary)] antialiased">{children}</body>

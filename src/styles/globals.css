@@ -2,6 +2,11 @@
 @import "katex/dist/katex.min.css";
 
 :root {
+  --font-inter: "Inter";
+  --font-space-grotesk: "Space Grotesk";
+  --font-jetbrains-mono: "JetBrains Mono";
+  --font-noto-sans-bengali: "Noto Sans Bengali";
+  --font-noto-serif-bengali: "Noto Serif Bengali";
   --bg: #141615;
   --surface: #1b1f1c;
   --surface-secondary: #222723;
